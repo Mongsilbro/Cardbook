@@ -324,6 +324,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     let d = digits(raw);
     if (d.startsWith("82") && d.length >= 10) { d = d.slice(2); if (!d.startsWith("0")) d = "0" + d; }
     if (d.length === 8 && !d.startsWith("0")) return d.slice(0, 4) + "-" + d.slice(4);
+    if (/^050\d/.test(d) && (d.length === 11 || d.length === 12)) return d.slice(0, 4) + "-" + d.slice(4, -4) + "-" + d.slice(-4); // 0505-123-4567 안심·평생번호
     if (d.length < 9 || d.length > 11 || !d.startsWith("0")) return null;
     const a = d.startsWith("02") ? 2 : 3;
     const mid = d.slice(a, -4);
@@ -331,10 +332,12 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     return d.slice(0, a) + "-" + mid + "-" + d.slice(-4);
   }
   // 전화 걸기(tel:)·연락처 파일용: 범위는 빼고 대표번호만, 내선은 쉼표(잠시 멈춤) 뒤에
+  // 외국 번호(+1·+44 …)는 '+'를 지우면 국내에서 다른 번호가 되므로 '+'를 남김
   function dialable(raw) {
     const n = normalizePhone(raw) || String(raw || "");
     const m = n.match(PHONE_SFX);
-    return m ? digits(normalizePhone(m[1]) || m[1]) + (m[3] ? "," + m[3] : "") : digits(n);
+    const plus = (s) => !normalizePhone(s) && /^\s*\+/.test(s) ? "+" : "";
+    return m ? plus(m[1]) + digits(normalizePhone(m[1]) || m[1]) + (m[3] ? "," + m[3] : "") : plus(n) + digits(n);
   }
 
   // ================= AI 읽기 (선택: 제미나이 + Groq) =================
@@ -685,6 +688,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
   const vEsc = (s) => String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/,/g, "\\,").replace(/;/g, "\\;");
   function splitName(name) {
     const t = String(name || "").trim(), ns = t.replace(/\s+/g, "");
+    const sp = t.match(/^([가-힣]{1,2})\s+([가-힣]+)$/); // '남궁 민'처럼 띄어 썼으면 띄운 자리에서 나눔
+    if (sp) return [sp[1], sp[2]];
     if (/^[가-힣]+$/.test(ns)) {
       const comp = COMPOUND.find(c => ns.length >= 4 && ns.startsWith(c));
       if (comp) return [comp, ns.slice(2)];
@@ -1596,7 +1601,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     else if (act === "exportJson") exportBackup();
     else if (act === "exportCsv") {
       // 엑셀이 한글을 깨뜨리지 않게 UTF-8 BOM. 줄바꿈·쉼표·따옴표가 든 칸은 따옴표로 감쌈 (하이픈 있는 전화번호는 엑셀이 문자로 둠)
-      const cell = (v) => { const t = String(v ?? ""); return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+      // = + - @ 로 시작하는 칸(외국 번호 '+1 …', 메모 '=…')은 엑셀이 수식으로 계산해 바꾸거나 실행하므로 앞에 ' 를 붙여 글자로 둠
+      const cell = (v) => { let t = String(v ?? ""); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
       const day = (t) => t ? new Date(t).toLocaleDateString("sv-SE") : "";
       const rows = [[...FIELDS.map(([, l]) => l), "등록일"], ...cards.map(c => [...FIELDS.map(([k]) => c[k]), day(c.createdAt)])];
       downloadFile(`명함첩-${day(Date.now())}.csv`, "\ufeff" + rows.map(r => r.map(cell).join(",")).join("\r\n"), "text/csv");
