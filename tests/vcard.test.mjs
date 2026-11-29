@@ -14,6 +14,8 @@ const cases = [
     has: ["N:홍;길동;;;", "FN:홍길동", "ORG:(주)한빛소프트;개발팀", "TITLE:팀장", "TEL;TYPE=CELL:010-1234-5678", "TEL;TYPE=WORK,VOICE:02-555-1234", "EMAIL;TYPE=INTERNET,WORK:hong@hanbit.co.kr"] },
   { name: "두 글자 성", card: { name: "남궁민수" }, has: ["N:남궁;민수;;;"] },
   { name: "외자 이름", card: { name: "김 결" }, has: ["N:김;결;;;"] },
+  { name: "띄어 쓴 두 글자 성", card: { name: "남궁 민" }, has: ["N:남궁;민;;;"] },
+  { name: "외국 번호는 + 유지", card: { name: "John Smith", mobile: "+1 415-555-1234" }, has: ["TEL;TYPE=CELL:+1 415-555-1234"] }, // 내선 없는 번호는 적힌 그대로(+ 포함)
   { name: "영문 이름", card: { name: "John Smith" }, has: ["N:Smith;John;;;"] },
   { name: "이름 없이 회사만", card: { company: "수원시청" }, has: ["FN:수원시청"] },
   { name: "범위·내선 번호는 걸 수 있는 꼴로", card: { name: "박대표", phone: "02-555-1234~5", fax: "02-555-1236", mobile: "010-1234-5678 내선 9" },
