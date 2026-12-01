@@ -132,7 +132,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 .nag .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 #backupNag:empty { display: none; }
 #dupBox:empty { display: none; }
-.dup .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dup .row2, .memo-edit .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .steps { margin: 0; padding-left: 20px; font-size: 14px; color: var(--muted); display: grid; gap: 2px; }
 .steps b { color: var(--fg); font-weight: 500; }
 
@@ -160,6 +160,9 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 .row .v { min-width: 0; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .row .v.mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .row .v a { color: var(--accent); text-decoration: none; }
+.memo-head { display: flex; justify-content: space-between; align-items: baseline; }
+.memo-edit { display: grid; gap: 8px; }
+.memo-edit textarea { width: 100%; min-height: 96px; font: inherit; font-size: 16px; padding: 12px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface); color: var(--fg); resize: vertical; }
 .memo { white-space: pre-wrap; padding: 12px; -webkit-user-select: text; user-select: text; }
 .stack { display: grid; gap: 10px; }
 .row.trash { grid-template-columns: 1fr auto; }
@@ -1404,6 +1407,32 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     showToast("고치기 전으로 되돌렸습니다");
   }
 
+  // 상세 화면에서 바로 메모 쓰기: 만난 뒤 '다음 주 미팅' 같은 메모를 편집 화면까지 가지 않고 남김
+  const memoView = (c) => c.memo
+    ? `<div><div class="memo-head"><p class="group-title">메모</p><button class="linkbtn" type="button" data-act="memoEdit">메모 고치기</button></div><div class="group memo">${esc(c.memo)}</div></div>`
+    : `<button class="btn" type="button" data-act="memoEdit">메모 추가</button>`;
+  function openMemoEditor(s) {
+    const box = $("memoBox"); if (!box) return;
+    box.innerHTML = `<div class="memo-edit"><label class="group-title" for="memoIn">메모</label>
+      <textarea id="memoIn" rows="4" placeholder="만난 곳, 나눈 이야기, 다음 약속 등">${esc(s.card.memo || "")}</textarea>
+      <div class="row2"><button class="btn small primary" type="button" data-act="memoSave">메모 저장</button><button class="btn small" type="button" data-act="memoCancel">취소</button></div></div>`;
+    const ta = $("memoIn"); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+  function saveMemo(s) {
+    const memo = $("memoIn")?.value.trim() ?? "";
+    const i = cards.findIndex(x => x.id === s.card.id);
+    if (i < 0) { showToast("명함을 찾을 수 없습니다"); return; }
+    const prev = cards[i];
+    if ((prev.memo || "") === memo) { $("memoBox").innerHTML = memoView(prev); return; }
+    const c = { ...prev, memo, updatedAt: Date.now() };
+    cards[i] = c;
+    if (!saveCards()) { cards[i] = prev; showToast("저장하지 못했습니다."); return; }
+    renderList();
+    s.card = c; $("memoBox").innerHTML = memoView(c);
+    $("memoBox").querySelector("[data-act=memoEdit]")?.focus({ preventScroll: true });
+    showToast("메모를 저장했습니다", { label: "되돌리기", ms: 8000, run: () => undoEdit(prev, c) });
+  }
+
   function openDetail(c, justSaved) {
     sheet = { kind: "detail", card: c, armed: false };
     const tel = (v) => v ? `<a href="tel:${esc(dialable(v))}">${esc(v)}</a>` : "";
@@ -1441,7 +1470,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
           ${justSaved ? `<p class="note">누른 뒤 뜨는 화면에서 <b>새로운 연락처 생성</b>을 누르면 저장됩니다.</p>` : ""}
         </div>
         ${rows ? `<div class="group">${rows}</div>` : `<p class="note">저장된 연락처가 없습니다.</p>`}
-        ${c.memo ? `<div><p class="group-title">메모</p><div class="group memo">${esc(c.memo)}</div></div>` : ""}
+        <div id="memoBox">${memoView(c)}</div>
         <button class="btn danger" type="button" data-act="delete">명함 삭제</button>
         ${created ? `<p class="foot">${esc(created)} 등록</p>` : ""}
       </div>`);
@@ -1568,6 +1597,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
         setTimeout(() => { if (sheet === s && s.armedClose) { s.armedClose = false; btn.textContent = "취소"; btn.classList.remove("discard"); } }, 4000);
         return;
       }
+      // 상세 화면에서 메모를 쓰다가 닫거나 뒤로 밀면 쓴 메모는 저장(되돌리기 가능)
+      if (s?.kind === "detail" && $("memoIn") && $("memoIn").value.trim() !== (s.card.memo || "")) saveMemo(s);
       closeSheet();
     }
     else if (act === "save") { if (s?.kind === "edit") s.alsoContact = false; saveEdit(); }
@@ -1575,6 +1606,9 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     else if (act === "saveMerge") saveEdit("merge");
     else if (act === "saveNew") saveEdit("new");
     else if (act === "edit" && s) openEdit({ ...s.card });
+    else if (act === "memoEdit" && s?.kind === "detail") openMemoEditor(s);
+    else if (act === "memoSave" && s?.kind === "detail") saveMemo(s);
+    else if (act === "memoCancel" && s?.kind === "detail") { $("memoBox").innerHTML = memoView(s.card); $("memoBox").querySelector("[data-act=memoEdit]")?.focus({ preventScroll: true }); }
     else if (act === "contact" && s) addToContacts(s.card);
     else if (act === "share" && s) shareCard(s.card);
     else if (act === "recrop" && s) recrop(s);
