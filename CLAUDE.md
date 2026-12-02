@@ -19,6 +19,7 @@
 - **storage**: 명함은 `localStorage("cardbook.cards.v1")` + IndexedDB(`cardbook`/`kv`) 이중 저장. 저장 시각 `cardbook.savedAt.v1`을 양쪽에 남김.
   localStorage(약 5MB, 사진 있는 명함 60~70장)가 차면 거기엔 사진 빼고 저장 — 사진은 IndexedDB에만. 앱을 열 때 IndexedDB가
   같거나 최신이면 그것(사진 포함)을 쓰고, 아니면 빠진 사진만 IndexedDB에서 채움. (예전엔 이때 사진이 영구 삭제되던 버그가 있었음)
+  사진을 빼고 localStorage에 저장했는데 IndexedDB 저장도 실패하면(`idb.set` 결과가 키가 아님, 아이폰 저장 공간 부족 등) '사진을 저장하지 못했습니다 [백업]' 알림(`warnPhotoSpace`, 1분에 한 번).
   AI 설정(`{key, model, groq, groqModel}`, 이름은 예전 그대로 gemini)은 `localStorage("cardbook.gemini.v1")` + IndexedDB + 쿠키 `cbk` + **URL 해시 `#k=<base64url JSON>`**.
   해시는 홈 화면 아이콘 URL에 키를 담아 저장소가 지워져도 복구하려는 목적. `navigator.storage.persist()` 요청.
   탭 여러 개: `knownAt`(이 탭이 마지막으로 읽거나 쓴 저장 시각)보다 저장 시각이 새로우면 다시 읽음(`syncFromOtherTab`, 탭이 다시 보일 때·`storage` 이벤트·bfcache 복귀). 오래된 탭이 옛 목록으로 덮어쓰지 않게.
@@ -160,6 +161,7 @@ U=/tmp/upgrade-skills; rm -rf $U && GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1
 - 2026-11-29 [버그·real-world-inputs] 외국 번호(+1 415…)를 걸거나 연락처로 저장할 때 '+'가 빠져 다른 번호가 되던 문제, 엑셀(CSV)에서 '+…'·'=…' 칸이 수식으로 바뀌던 문제, 0505 안심번호 묶음 오류, '남궁 민'(띄어 쓴 두 글자 성) 나누기 오류. 테스트 먼저(전화번호 29건·연락처 파일 9건)
 - 2026-11-30 손으로 넣은 전화번호를 칸을 떠날 때 바로 '010-1234-5678' 꼴로 보여 줌(저장 전에 잘못 친 번호를 알아보기 쉽게). +82·내선 정리, 외국·알아볼 수 없는 번호는 그대로
 - 2026-12-01 상세 화면에서 바로 메모 쓰기: '메모 추가'·'메모 고치기'로 편집 화면을 거치지 않고 만난 곳·다음 약속을 남김(저장 뒤 8초 되돌리기, 쓰다가 닫아도 저장). axe 0건
+- 2026-12-02 [데이터 안전·tdd] localStorage가 꽉 차 사진을 IndexedDB에만 두는데 그 저장마저 실패하면(아이폰 저장 공간 부족) '저장했습니다'만 뜨고 다음에 열 때 사진이 사라지던 문제: 실패를 알아채 '저장 공간 부족·백업' 알림. 알림 버튼 글자 줄바꿈도 고침
 
 ## 추가 기능 후보 (사용자 요청 시)
 
