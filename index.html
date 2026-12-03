@@ -1069,6 +1069,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 
     // 사용자가 직접 고친 칸은 자동 채우기에서 덮어쓰지 않음
     for (const [k] of FIELDS) $("f-" + k)?.addEventListener("input", (e) => { sheet?.dirty.add(k); e.target.closest(".field")?.classList.remove("ai-filled"); saveDraft(); });
+    // 같은 사람 미리 알림: 휴대폰·이메일·이름 칸을 떠날 때도 확인
+    if (isNew) for (const k of ["name", "mobile", "phone", "email"]) $("f-" + k)?.addEventListener("change", () => dupHint(sheet));
     // 손으로 넣은 전화번호는 칸을 떠날 때 바로 010-1234-5678 꼴로 보여 줌 (알아볼 수 없는 형식·외국 번호는 그대로)
     for (const k of ["mobile", "phone", "fax"]) $("f-" + k)?.addEventListener("blur", (e) => {
       const n = e.target.value.trim() && normalizePhone(e.target.value);
@@ -1260,6 +1262,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
       const result = await promise;
       if (sheet !== s) return;
       const n = fillFields(result.data || {}, false);
+      dupHint(s);
       setStatus(n ? `칸을 채웠습니다(${result.by}). 색칠된 칸이 AI가 채운 칸이니 확인하고 저장하세요.` : "글자를 찾지 못했습니다. 명함이 잘 보이게 다시 찍거나 직접 입력해 주세요.");
     } catch (err) {
       if (sheet !== s) return;
@@ -1302,6 +1305,17 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     m.memo = [...new Set([old.memo, c.memo].filter(Boolean))].join("\n");
     if (c.thumb) m.thumb = c.thumb;
     return m;
+  }
+  // 새 명함이 이미 저장된 사람 같으면 저장 전에 미리 알림 (저장 때 합치기·따로 저장을 묻는 것은 그대로)
+  function dupHint(s) {
+    if (!s || s.kind !== "edit" || s.card.id) return;
+    const box = $("dupBox"); if (!box || box.querySelector("[data-act=saveMerge]")) return;
+    const c = { ...s.card };
+    for (const [k] of FIELDS) { const el = $("f-" + k); if (el) c[k] = el.value.trim(); }
+    for (const k of ["mobile", "phone"]) { const n = c[k] && normalizePhone(c[k]); if (n) c[k] = n; }
+    const d = findDuplicate(c);
+    box.innerHTML = d ? `<div class="dup" role="status"><p><b>이미 저장된 명함과 같은 사람 같습니다.</b><br>${esc(d.name || "이름 없음")} · ${esc([d.company, d.jobTitle].filter(Boolean).join(" ") || d.mobile || d.email)}${d.createdAt ? ` <span class="note">(${esc(new Date(d.createdAt).toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" }))} 등록)</span>` : ""}</p>
+      <p class="note">저장할 때 기존 명함에 합칠지, 따로 저장할지 고를 수 있습니다.</p></div>` : "";
   }
   function hasUnsaved(s) {
     const now = { ...s.card };
@@ -1364,6 +1378,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     (d.ai || []).forEach(k => $("f-" + k)?.closest(".field")?.classList.add("ai-filled"));
     (d.dirty || []).forEach(k => s.dirty.add(k));
     if (d.card.thumb !== base.thumb) { s.card.thumb = d.card.thumb || ""; $("photoBox").innerHTML = photoHtml(s.card.thumb); }
+    dupHint(s);
     saveDraft(true);
   });
   addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveDraft(true); });
