@@ -1414,7 +1414,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     renderList();
     if (prev) showToast("저장했습니다", { label: "되돌리기", ms: 8000, run: () => undoEdit(prev, c) });
     else showToast("저장했습니다");
-    openDetail(c, true);
+    openDetail(c, true, !prev);
     // '저장하고 연락처에도 추가': 같은 탭 처리 안에서 바로 연락처 파일을 열어야 아이폰이 연락처 화면을 띄움
     if (alsoContact) addToContacts(c);
   }
@@ -1457,7 +1457,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     showToast("메모를 저장했습니다", { label: "되돌리기", ms: 8000, run: () => undoEdit(prev, c) });
   }
 
-  function openDetail(c, justSaved) {
+  function openDetail(c, justSaved, newSaved) {
     sheet = { kind: "detail", card: c, armed: false };
     const tel = (v) => v ? `<a href="tel:${esc(dialable(v))}">${esc(v)}</a>` : "";
     const row = (label, value, o = {}) => !value ? "" : `<div class="row"><span class="k">${label}</span><span class="v ${o.mono ? "mono" : ""}">${o.html || esc(value)}</span><button class="btn small" type="button" data-copy="${esc(value)}">복사</button></div>`;
@@ -1492,6 +1492,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
         <div class="stack">
           <button class="btn primary" type="button" data-act="contact">아이폰 연락처에 저장</button>
           ${justSaved ? `<p class="note">누른 뒤 뜨는 화면에서 <b>새로운 연락처 생성</b>을 누르면 저장됩니다.</p>` : ""}
+          ${newSaved ? `<button class="btn" type="button" data-act="nextCard">${hasKey(gemini) ? "다음 명함 찍기" : "다음 명함 추가"}</button>` : ""}
         </div>
         ${rows ? `<div class="group">${rows}</div>` : `<p class="note">저장된 연락처가 없습니다.</p>`}
         <div id="memoBox">${memoView(c)}</div>
@@ -1630,6 +1631,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     else if (act === "saveMerge") saveEdit("merge");
     else if (act === "saveNew") saveEdit("new");
     else if (act === "edit" && s) openEdit({ ...s.card });
+    // 행사에서 명함을 연달아 받을 때: 새 명함을 저장한 뒤 목록으로 돌아가지 않고 바로 다음 명함 (같은 탭 안에서 카메라를 열어야 iOS가 허용)
+    else if (act === "nextCard") { openEdit({ ...blankCard(), id: null, thumb: "" }); if (hasKey(gemini)) $("photoIn")?.click(); }
     else if (act === "memoEdit" && s?.kind === "detail") openMemoEditor(s);
     else if (act === "memoSave" && s?.kind === "detail") saveMemo(s);
     else if (act === "memoCancel" && s?.kind === "detail") { $("memoBox").innerHTML = memoView(s.card); $("memoBox").querySelector("[data-act=memoEdit]")?.focus({ preventScroll: true }); }
