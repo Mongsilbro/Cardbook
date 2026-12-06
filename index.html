@@ -96,6 +96,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 .item .name { font-weight: 700; font-size: 16px; }
 .item .name small { font-weight: 400; color: var(--muted); font-size: 14px; margin-left: 6px; }
 .item .org, .item .tel { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .hit { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.item .hit b { color: var(--accent); font-weight: 600; margin-right: 4px; }
 .item .tel { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .empty { border: 1.5px dashed var(--line); border-radius: var(--r); padding: 28px 20px; display: grid; gap: 12px; justify-items: center; text-align: center; background: var(--surface); }
 .frame { width: min(240px, 100%); aspect-ratio: 9 / 5; position: relative; display: grid; place-items: center; color: var(--muted); font-family: var(--font-mono); font-size: 13px; letter-spacing: .02em; }
@@ -782,6 +784,22 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     const dq = digits(q);
     return dq.length >= 3 && ["mobile","phone","fax"].some(k => digits(c[k]).includes(dq));
   }
+  // 검색이 목록 줄에 안 보이는 칸(메모·주소·이메일 등)에서 걸렸으면 그 부분을 한 줄로 보여 줌 → 왜 나왔는지 알 수 있게
+  function searchHit(c, q) {
+    if (!q) return null;
+    const t = q.toLowerCase(), dq = digits(q), shownTel = c.mobile || c.phone || "";
+    const hit = (v) => String(v || "").toLowerCase().includes(t) || hangulMatch(v, q);
+    if (["name", "company", "department", "jobTitle"].some(k => hit(c[k]))) return null;
+    if (dq.length >= 3 && digits(shownTel).includes(dq)) return null;
+    for (const [k, label] of [["memo", "메모"], ["address", "주소"], ["email", "이메일"], ["website", "웹"], ["fax", "팩스"], ["phone", "전화"]]) {
+      const v = String(c[k] || "").replace(/\s*\n\s*/g, " ");
+      if (!v) continue;
+      const i = v.toLowerCase().indexOf(t);
+      if (i >= 0) { const a = Math.max(0, i - 8); return [label, (a ? "…" : "") + v.slice(a, a + 40)]; }
+      if (hangulMatch(v, q) || (dq.length >= 3 && ["fax", "phone"].includes(k) && digits(v).includes(dq))) return [label, v.slice(0, 40)];
+    }
+    return null;
+  }
   // 백업 알림: 마지막 백업 뒤 새로 넣거나 고친 명함이 3장 이상, 또는 1장 이상이고 14일이 지났으면 목록 위에 띄움 (백업한 적 없으면 3장부터)
   // 아이폰이 저장 공간 '오래 보관'을 허용하지 않았으면(persisted false) Safari가 7일 넘게 안 연 사이트 데이터를 지울 수 있어,
   // 백업 안 된 명함이 생긴 지 2일이 지나면 1장이라도 알림 (7일 전에 백업할 기회를 줌)
@@ -871,6 +889,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
           <span class="name">${esc(c.name || "이름 없음")}${c.jobTitle ? `<small>${esc(c.jobTitle)}</small>` : ""}</span>
           <span class="org">${esc([c.company, c.department].filter(Boolean).join(" · ") || "회사 정보 없음")}</span>
           ${c.mobile || c.phone ? `<span class="tel">${esc(c.mobile || c.phone)}</span>` : ""}
+          ${(h => h ? `<span class="hit"><b>${h[0]}</b> ${esc(h[1])}</span>` : "")(searchHit(c, query))}
         </span>
       </button></div>`).join("");
     pruneThumbUrls();
