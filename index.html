@@ -60,6 +60,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 .btn[disabled] { opacity: .5; }
 .filebtn { position: relative; overflow: hidden; }
 .filebtn input { position: absolute; inset: 0; opacity: 0; font-size: 0; }
+.filebtn.gallery { display: block; text-align: center; min-height: 44px; line-height: 44px; }
 .sortbar { display: flex; justify-content: flex-end; gap: 4px; margin: -6px 0 -6px; }
 .sortbar button { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 6px 10px; min-height: 36px; border-radius: 999px; -webkit-tap-highlight-color: transparent; }
 .list-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 10px 4px 0; font-size: 15px; font-weight: 700; color: var(--fg); }
@@ -1112,7 +1113,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
           ${geminiOn ? `<p class="note">명함을 찍으면 AI가 이름·연락처를 읽어 아래 칸을 채웁니다.</p>`
             : `<p class="note"><b>AI 키를 넣으면</b> 명함 사진만 찍어도 칸이 자동으로 채워집니다. 키가 없으면 사진만 붙이고 직접 입력합니다.</p>
                <button class="btn small" type="button" data-act="openSettings">AI 설정 열기 (무료)</button>`}
-          <label class="btn primary filebtn">${geminiOn ? "명함 찍기" : "명함 사진 첨부"}<input id="photoIn" type="file" accept="image/*"></label>
+          <label class="btn primary filebtn">${geminiOn ? "명함 찍기" : "명함 사진 첨부"}<input id="photoIn" type="file" accept="image/*"${IS_ANDROID ? ` capture="environment"` : ""}></label>
+          ${IS_ANDROID ? `<label class="linkbtn filebtn gallery">갤러리에서 고르기<input id="photoInGal" type="file" accept="image/*"></label>` : ""}
           <div id="readStatus" aria-live="polite"></div>
         </div>` : ""}
         <div id="photoBox" class="photobox">${photoHtml(card.thumb)}</div>
@@ -1148,6 +1150,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
       order[i + 1]?.focus();
     }));
     $("photoIn")?.addEventListener("change", onPhoto);
+    $("photoInGal")?.addEventListener("change", onPhoto); // 안드로이드: '명함 찍기'는 카메라 바로(capture), 이미 찍어 둔 사진은 여기서
   }
 
   // 편집 화면 사진도 눌러서 크게 보기: AI가 읽은 칸을 명함의 작은 글자(이메일·주소)와 맞춰 보기 쉽게
