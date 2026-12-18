@@ -219,7 +219,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     <button class="linkbtn" id="openSettings" type="button">AI 설정</button>
     <button class="linkbtn" id="openBackup" type="button">백업 · 복원</button>
   </div>
-  <p class="note" style="text-align:center">명함은 이 아이폰의 Safari에만 저장됩니다. 가끔 백업해 두세요.</p>
+  <p class="note" id="footNote" style="text-align:center">명함은 이 아이폰의 Safari에만 저장됩니다. 가끔 백업해 두세요.</p>
 </main>
 
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></div>
@@ -237,6 +237,23 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
   const KEY_BACKUP = "cardbook.backup.v1"; // { at: 마지막 백업 파일 저장 시각, snooze: '나중에'를 누른 뒤 다시 알릴 시각 }
   const KEY_GEMINI = "cardbook.gemini.v1";
   const KEY_TRASH = "cardbook.trash.v1"; // 최근 삭제한 명함 [{ at, card }] (IndexedDB, 30일 보관)
+  // 기기별 문구: 아이폰(Safari)과 갤럭시 등 안드로이드(Chrome·삼성 인터넷)에서 안내·버튼 글자를 맞춤. 기능은 같음
+  const IS_ANDROID = /Android/i.test(navigator.userAgent);
+  const PF = IS_ANDROID ? {
+    phone: "휴대폰", browser: "브라우저", files: "'내 파일' 앱이나 구글 드라이브",
+    addHome: "브라우저 메뉴(⋮) → <b>홈 화면에 추가</b>",
+    contactNote: "연락처 파일(.vcf)을 내려받습니다. 화면 아래 알림에서 <b>열기</b>를 누르고, 저장할 곳(휴대전화·구글·삼성 계정)을 고르면 연락처에 저장됩니다.",
+    saveFail: "저장하지 못했습니다. 브라우저 설정에서 사이트 데이터(쿠키) 차단과 휴대폰 저장 공간을 확인해 주세요.",
+    riskNag: "저장 공간이 모자라면 브라우저가 이 앱의 명함을 지울 수 있습니다. '내 파일' 앱이나 구글 드라이브에 백업해 두세요.",
+    riskInfo: "휴대폰 저장 공간이 모자라면 브라우저가 저장된 명함을 지울 수 있습니다. 백업 파일을 '내 파일' 앱이나 구글 드라이브에 저장해 두세요."
+  } : {
+    phone: "아이폰", browser: "Safari", files: "'파일' 앱",
+    addHome: "공유(□↑) → <b>홈 화면에 추가</b>",
+    contactNote: "누른 뒤 뜨는 화면에서 <b>새로운 연락처 생성</b>을 누르면 저장됩니다.",
+    saveFail: "저장하지 못했습니다. Safari 설정에서 방문 기록·웹사이트 데이터 차단을 확인해 주세요.",
+    riskNag: "이 아이폰은 Safari에서 7일 넘게 이 앱을 열지 않으면 명함을 지울 수 있습니다. '파일' 앱에 백업해 두세요.",
+    riskInfo: "Safari가 이 앱을 오래 열지 않으면 저장된 명함을 지울 수 있습니다(아이폰 저장 정책). 백업 파일을 '파일' 앱에 꼭 저장해 두세요."
+  };
   const KEY_DRAFT = "cardbook.draft.v1"; // 작성 중인 명함(IndexedDB). 사진 찍는 사이 Safari가 페이지를 새로 열어도 이어 쓰기
   const DEFAULT_MODEL = "gemini-3.5-flash-lite"; // 제미나이 중 가장 빠름, 무료
   const OLD_MODELS = ["gemini-3.6-flash"];        // 예전 기본값으로 저장된 설정은 새 기본값으로
@@ -325,7 +342,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
   function warnPhotoSpace() {
     if (Date.now() - photoWarnAt < 60000) return; // 연달아 저장할 때 같은 알림을 되풀이하지 않게
     photoWarnAt = Date.now();
-    setTimeout(() => showToast("저장 공간이 모자라 명함 사진을 저장하지 못했습니다. 아이폰 저장 공간을 비우고 '백업 · 복원'에서 백업해 두세요. (글자는 저장됨)", { label: "백업", ms: 12000, run: openBackup }), 300);
+    setTimeout(() => showToast(`저장 공간이 모자라 명함 사진을 저장하지 못했습니다. ${PF.phone} 저장 공간을 비우고 '백업 · 복원'에서 백업해 두세요. (글자는 저장됨)`, { label: "백업", ms: 12000, run: openBackup }), 300);
   }
   sortCards();
 
@@ -817,8 +834,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
       || (atRisk && changed >= 1 && now - oldest >= 2 * DAY);
     const el = $("backupNag");
     if (!due || (b.snooze || 0) > now) { el.innerHTML = ""; return; }
-    const msg = b.at ? `마지막 백업(${Math.max(1, Math.floor((now - b.at) / DAY))}일 전) 뒤로 바뀐 명함이 ${changed}장 있습니다.` : `아직 백업한 적이 없습니다. 명함 ${cards.length}장이 이 아이폰에만 있습니다.`;
-    el.innerHTML = `<div class="nag"><p>${msg}<br><span class="note">${atRisk ? "이 아이폰은 Safari에서 7일 넘게 이 앱을 열지 않으면 명함을 지울 수 있습니다. '파일' 앱에 백업해 두세요." : "Safari 기록을 지우면 함께 사라지니 '파일' 앱에 백업해 두세요."}</span></p>
+    const msg = b.at ? `마지막 백업(${Math.max(1, Math.floor((now - b.at) / DAY))}일 전) 뒤로 바뀐 명함이 ${changed}장 있습니다.` : `아직 백업한 적이 없습니다. 명함 ${cards.length}장이 이 ${PF.phone}에만 있습니다.`;
+    el.innerHTML = `<div class="nag"><p>${msg}<br><span class="note">${atRisk ? PF.riskNag : `${PF.browser} 기록(사이트 데이터)을 지우면 함께 사라지니 ${PF.files}에 백업해 두세요.`}</span></p>
       <div class="row2"><button class="btn small primary" type="button" data-nag="backup">지금 백업</button><button class="btn small" type="button" data-nag="later">나중에</button></div></div>`;
   }
   function exportBackup() {
@@ -1084,7 +1101,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
           ${f("address","주소",{area:true,rows:2})}${f("memo","메모",{area:true,rows:3})}
         </div></div>
         <button class="btn primary" type="button" data-act="save">저장</button>
-        ${isNew ? `<button class="btn" type="button" data-act="saveContact">저장하고 아이폰 연락처에도 추가</button>` : ""}
+        ${isNew ? `<button class="btn" type="button" data-act="saveContact">저장하고 ${PF.phone} 연락처에도 추가</button>` : ""}
       </div>`);
 
     // 사용자가 직접 고친 칸은 자동 채우기에서 덮어쓰지 않음
@@ -1429,7 +1446,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     const prev = i >= 0 ? cards[i] : null; // 고치기 전 내용: 잘못 고쳤을 때 '되돌리기'
     if (i >= 0) cards[i] = c; else cards.push(c);
     sortCards();
-    if (!saveCards()) { showToast("저장하지 못했습니다. Safari 설정에서 방문 기록·웹사이트 데이터 차단을 확인해 주세요."); return; }
+    if (!saveCards()) { showToast(PF.saveFail); return; }
     clearDraft(sheet);
     const alsoContact = sheet.alsoContact;
     renderList();
@@ -1511,8 +1528,8 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
         </div>
         ${quick ? `<div class="quick">${quick}</div>` : ""}
         <div class="stack">
-          <button class="btn primary" type="button" data-act="contact">아이폰 연락처에 저장</button>
-          ${justSaved ? `<p class="note">누른 뒤 뜨는 화면에서 <b>새로운 연락처 생성</b>을 누르면 저장됩니다.</p>` : ""}
+          <button class="btn primary" type="button" data-act="contact">${PF.phone} 연락처에 저장</button>
+          ${justSaved ? `<p class="note">${PF.contactNote}</p>` : ""}
           ${newSaved ? `<button class="btn" type="button" data-act="nextCard">${hasKey(gemini) ? "다음 명함 찍기" : "다음 명함 추가"}</button>` : ""}
         </div>
         ${rows ? `<div class="group">${rows}</div>` : `<p class="note">저장된 연락처가 없습니다.</p>`}
@@ -1549,11 +1566,11 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
         </ol>
         <button class="btn" type="button" data-act="testKeys">연결 확인</button>
         <div id="keyCheck" class="stack" aria-live="polite"></div>
-        <p class="note">키는 이 아이폰에만 저장되고, 명함 사진은 키를 넣은 회사(구글·Groq)로만 보냅니다.</p>
+        <p class="note">키는 이 ${PF.phone}에만 저장되고, 명함 사진은 키를 넣은 회사(구글·Groq)로만 보냅니다.</p>
         ${hasKey(gemini) ? `<div class="status"><span>키가 저장되어 있습니다. 키를 다시 넣지 않으려면 <b>아래 순서로 홈 화면 아이콘을 한 번 다시 만들어 주세요.</b></span></div>
         <ol class="steps">
           <li>지금 주소창 주소 끝에 <b>#k=…</b>가 붙어 있습니다. 이 주소에 키가 담겨 있습니다.</li>
-          <li>기존 홈 화면 아이콘을 지우고, 지금 화면에서 공유(□↑) → <b>홈 화면에 추가</b>를 누릅니다.</li>
+          <li>기존 홈 화면 아이콘을 지우고, 지금 화면에서 ${PF.addHome}를 누릅니다.</li>
           <li>이제 그 아이콘으로 열면 브라우저가 저장소를 지워도 키가 자동으로 다시 들어갑니다.</li>
           <li>이 주소는 다른 사람에게 보내지 마세요. 키가 함께 전달됩니다.</li>
         </ol>
@@ -1572,15 +1589,15 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     const last = b.at ? new Date(b.at).toLocaleDateString("ko-KR", { month: "long", day: "numeric" }) + " 마지막 백업" : "아직 백업한 적 없음";
     const size = used ? ` · 약 ${used < 1048576 ? Math.max(1, Math.round(used / 1024)) + "KB" : (used / 1048576).toFixed(1) + "MB"}` : "";
     el.innerHTML = kept
-      ? `<div class="status"><span>✓ 이 아이폰이 명함 저장 공간을 오래 보관하도록 허용했습니다.<br><span class="note">명함 ${cards.length}장${size} · ${last}</span></span></div>`
-      : `<div class="status err"><span>Safari가 이 앱을 오래 열지 않으면 저장된 명함을 지울 수 있습니다(아이폰 저장 정책). 백업 파일을 '파일' 앱에 꼭 저장해 두세요.<br><span class="note">명함 ${cards.length}장${size} · ${last}</span></span></div>`;
+      ? `<div class="status"><span>✓ 이 ${PF.phone}이 명함 저장 공간을 오래 보관하도록 허용했습니다.<br><span class="note">명함 ${cards.length}장${size} · ${last}</span></span></div>`
+      : `<div class="status err"><span>${PF.riskInfo}<br><span class="note">명함 ${cards.length}장${size} · ${last}</span></span></div>`;
   }
   function openBackup() {
     sheet = { kind: "backup" };
     openSheet(`
       ${bar(`<button class="linkbtn" type="button" data-act="close">닫기</button>`, "백업 · 복원", "")}
       <div class="sheet-body">
-        <p class="note">명함은 이 아이폰의 Safari에만 저장됩니다. Safari 방문 기록을 지우면 함께 지워지니 가끔 백업 파일을 '파일' 앱에 저장해 두세요.</p>
+        <p class="note">명함은 이 ${PF.phone}의 ${PF.browser}에만 저장됩니다. ${PF.browser} 방문 기록(사이트 데이터)을 지우면 함께 지워지니 가끔 백업 파일을 ${PF.files}에 저장해 두세요.</p>
         <div id="storeInfo" aria-live="polite"></div>
         <div class="stack">
           <button class="btn primary" type="button" data-act="exportJson" ${cards.length ? "" : "disabled"}>백업 파일 저장 (${cards.length}장)</button>
@@ -1618,7 +1635,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
         }
         if (!added && !replaced && !kept) { showToast("명함첩 백업 파일이 아닙니다. 파일 안에 명함이 없어 아무것도 바꾸지 않았습니다."); return; }
         sortCards(); saveCards(); renderList();
-        showToast(`복원했습니다: 새 명함 ${added}장` + (replaced ? `, 백업이 더 최신인 ${replaced}장 바꿈` : "") + (kept ? `, 이 아이폰 쪽이 최신인 ${kept}장 그대로` : "") + (skipped ? `, 명함이 아닌 항목 ${skipped}개는 건너뜀` : ""));
+        showToast(`복원했습니다: 새 명함 ${added}장` + (replaced ? `, 백업이 더 최신인 ${replaced}장 바꿈` : "") + (kept ? `, 이 ${PF.phone} 쪽이 최신인 ${kept}장 그대로` : "") + (skipped ? `, 명함이 아닌 항목 ${skipped}개는 건너뜀` : ""));
         closeSheet();
       } catch { showToast("백업 파일을 읽지 못했습니다."); }
     });
@@ -1729,6 +1746,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
 
   // 테스트용 (브라우저 콘솔에서 확인 가능)
   window.__card = { findCardQuad, warpQuad, cardAspect };
+  $("footNote").textContent = `명함은 이 ${PF.phone}의 ${PF.browser}에만 저장됩니다. 가끔 백업해 두세요.`;
   renderList();
   // 키가 있으면 주소에 담아 둠 (홈 화면 아이콘·북마크로 복구 가능)
   if (hasKey(gemini) && !geminiFromHash()) { try { history.replaceState(null, "", keyHashUrl(gemini)); } catch {} }
