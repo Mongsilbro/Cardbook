@@ -1,9 +1,18 @@
 {
+  "id": "./",
   "name": "명함첩",
   "short_name": "명함첩",
+  "description": "명함을 찍어 보관하고 연락처에 저장",
+  "lang": "ko",
   "start_url": "./",
-  "display": "browser",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#eef1f5",
   "theme_color": "#23489a",
-  "icons": [{ "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }]
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

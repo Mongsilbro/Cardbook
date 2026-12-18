@@ -205,6 +205,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
   </button>
 
   <div id="draftNag"></div>
+  <div id="installNag"></div>
   <div id="backupNag"></div>
   <div class="searchbox">
     <input class="search" id="search" type="search" placeholder="이름, 회사, 전화번호, 초성(ㅎㄱㄷ) 검색" aria-label="명함 검색" autocomplete="off" enterkeyhint="search">
@@ -241,7 +242,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
   const IS_ANDROID = /Android/i.test(navigator.userAgent);
   const PF = IS_ANDROID ? {
     phone: "휴대폰", browser: "브라우저", files: "'내 파일' 앱이나 구글 드라이브",
-    addHome: "브라우저 메뉴(⋮) → <b>홈 화면에 추가</b>",
+    addHome: "브라우저 메뉴(⋮) → <b>앱 설치</b>(또는 <b>홈 화면에 추가</b>)",
     contactNote: "연락처 파일(.vcf)을 내려받습니다. 화면 아래 알림에서 <b>열기</b>를 누르고, 저장할 곳(휴대전화·구글·삼성 계정)을 고르면 연락처에 저장됩니다.",
     saveFail: "저장하지 못했습니다. 브라우저 설정에서 사이트 데이터(쿠키) 차단과 휴대폰 저장 공간을 확인해 주세요.",
     riskNag: "저장 공간이 모자라면 브라우저가 이 앱의 명함을 지울 수 있습니다. '내 파일' 앱이나 구글 드라이브에 백업해 두세요.",
@@ -849,6 +850,32 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
     const a = e.target.closest("[data-nag]")?.dataset.nag;
     if (a === "backup") exportBackup();
     else if (a === "later") { store(KEY_BACKUP, { ...load(KEY_BACKUP, {}), snooze: Date.now() + 3 * DAY }); renderBackupNag(); }
+  });
+  // 앱으로 설치 (안드로이드 크롬·삼성 인터넷): 브라우저가 설치 가능하다고 알려 주면(beforeinstallprompt) 목록 위 배너와 설정 화면에 '앱으로 설치'.
+  // 설치하면 앱 서랍에 아이콘이 생기고 주소창 없이 열림. 저장소는 브라우저와 같아서 명함은 그대로.
+  const KEY_INSTALL = "cardbook.install.v1";
+  const IS_APP = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+  let installEvt = null;
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; renderInstallNag(); });
+  addEventListener("appinstalled", () => { installEvt = null; renderInstallNag(); showToast("앱으로 설치했습니다. 앱 목록의 '명함첩' 아이콘으로 여세요."); });
+  function canInstall() { return !!installEvt && !IS_APP; }
+  function renderInstallNag() {
+    const el = $("installNag"); if (!el) return;
+    const snooze = load(KEY_INSTALL, {}).snooze || 0;
+    if (!canInstall() || snooze > Date.now()) { el.innerHTML = ""; return; }
+    el.innerHTML = `<div class="nag"><p>명함첩을 앱으로 설치할 수 있습니다.<br><span class="note">앱 목록에 아이콘이 생기고 주소창 없이 바로 열립니다. 저장된 명함은 그대로입니다.</span></p>
+      <div class="row2"><button class="btn small primary" type="button" data-inst="go">앱으로 설치</button><button class="btn small" type="button" data-inst="later">나중에</button></div></div>`;
+  }
+  async function installApp() {
+    if (!installEvt) { showToast(`${PF.addHome.replace(/<[^>]+>/g, "")}를 눌러 주세요.`); return; }
+    const e = installEvt; installEvt = null;
+    try { await e.prompt(); const r = await e.userChoice; if (r?.outcome !== "accepted") installEvt = null; } catch {}
+    renderInstallNag();
+  }
+  $("installNag").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-inst]")?.dataset.inst;
+    if (a === "go") installApp();
+    else if (a === "later") { store(KEY_INSTALL, { snooze: Date.now() + 14 * DAY }); renderInstallNag(); }
   });
   // 목록 사진: 수십 KB짜리 data: 주소를 글자 칠 때마다 HTML에 다시 넣으면 명함이 많을 때 검색이 버벅임(200장에 28MB).
   // 명함마다 한 번만 짧은 blob: 주소로 바꿔 재사용 (사진이 바뀌면 새로 만들고, 지운 명함 것은 정리)
@@ -1567,14 +1594,15 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
         <button class="btn" type="button" data-act="testKeys">연결 확인</button>
         <div id="keyCheck" class="stack" aria-live="polite"></div>
         <p class="note">키는 이 ${PF.phone}에만 저장되고, 명함 사진은 키를 넣은 회사(구글·Groq)로만 보냅니다.</p>
-        ${hasKey(gemini) ? `<div class="status"><span>키가 저장되어 있습니다. 키를 다시 넣지 않으려면 <b>아래 순서로 홈 화면 아이콘을 한 번 다시 만들어 주세요.</b></span></div>
+        ${canInstall() ? `<button class="btn primary" type="button" data-act="installApp">명함첩을 앱으로 설치</button>` : ""}
+        ${hasKey(gemini) && !IS_APP ? `<div class="status"><span>키가 저장되어 있습니다. 키를 다시 넣지 않으려면 <b>아래 순서로 홈 화면 아이콘을 한 번 다시 만들어 주세요.</b></span></div>
         <ol class="steps">
           <li>지금 주소창 주소 끝에 <b>#k=…</b>가 붙어 있습니다. 이 주소에 키가 담겨 있습니다.</li>
           <li>기존 홈 화면 아이콘을 지우고, 지금 화면에서 ${PF.addHome}를 누릅니다.</li>
           <li>이제 그 아이콘으로 열면 브라우저가 저장소를 지워도 키가 자동으로 다시 들어갑니다.</li>
           <li>이 주소는 다른 사람에게 보내지 마세요. 키가 함께 전달됩니다.</li>
         </ol>
-        <button class="btn small" type="button" data-act="copyKeyUrl">키가 담긴 주소 복사 (북마크용)</button>` : ""}
+        <button class="btn small" type="button" data-act="copyKeyUrl">키가 담긴 주소 복사 (북마크용)</button>` : hasKey(gemini) ? `<button class="btn small" type="button" data-act="copyKeyUrl">키가 담긴 주소 복사 (북마크용)</button>` : ""}
         ${hasKey(gemini) ? `<button class="btn danger" type="button" data-act="clearKey">키 모두 지우기</button>` : ""}
       </div>`);
   }
@@ -1698,6 +1726,7 @@ h1 { font-size: 26px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
       else { closeSheet(); showToast("설정을 저장했습니다"); }
     }
     else if (act === "testKeys") testKeys();
+    else if (act === "installApp") { await installApp(); if (!canInstall()) btn.remove(); }
     else if (act === "clearKey") {
       saveGemini({ key: "", model: geminiModel(), groq: "", groqModel: "" }); closeSheet(); showToast("키를 지웠습니다");
     }
