@@ -1,6 +1,6 @@
 # 명함첩 (cardbook)
 
-아이폰에서 명함을 스캔해 보관하고 아이폰 연락처에 저장하는 개인용 웹앱.
+휴대폰에서 명함을 스캔해 보관하고 휴대폰 연락처에 저장하는 개인용 웹앱. **2026-12-18부터 사용자는 갤럭시(안드로이드)를 씀** — 같은 주소에서 기기를 알아보고 문구만 바꿈(아이폰도 그대로 동작).
 사용자는 Mac이 없어서 네이티브 앱 대신 **GitHub Pages에 올린 정적 웹앱**을 Safari(또는 크롬)에서 열고
 홈 화면에 추가해 쓴다. 답변·UI 문구는 모두 한국어.
 
@@ -16,6 +16,7 @@
 | `ios/` | 초기에 만든 SwiftUI 네이티브 앱 (Vision OCR, Contacts). Mac이 없어 **현재 사용하지 않음**. 참고용 |
 
 `index.html` 스크립트 구획 (주석 `// ===== ... =====`로 구분):
+- **기기별 문구** (`IS_ANDROID`, `PF`): `navigator.userAgent`에 Android가 있으면 '휴대폰·브라우저·내 파일 앱/구글 드라이브·메뉴(⋮)→홈 화면에 추가', 연락처 저장 안내는 '알림에서 열기 → 저장할 계정 선택'. 아이폰은 예전 문구(아이폰·Safari·파일 앱·새로운 연락처 생성). UI에 '아이폰'·'Safari'를 새로 쓰려면 `PF`에 넣을 것.
 - **storage**: 명함은 `localStorage("cardbook.cards.v1")` + IndexedDB(`cardbook`/`kv`) 이중 저장. 저장 시각 `cardbook.savedAt.v1`을 양쪽에 남김.
   localStorage(약 5MB, 사진 있는 명함 60~70장)가 차면 거기엔 사진 빼고 저장 — 사진은 IndexedDB에만. 앱을 열 때 IndexedDB가
   같거나 최신이면 그것(사진 포함)을 쓰고, 아니면 빠진 사진만 IndexedDB에서 채움. (예전엔 이때 사진이 영구 삭제되던 버그가 있었음)
@@ -84,7 +85,7 @@
 - 전화번호·연락처 파일·검색: `node tests/phone.test.mjs && node tests/vcard.test.mjs && node tests/search.test.mjs`
 - 코드를 지울 때는 지운 이름이 다른 곳에서 쓰이지 않는지 `grep`으로 확인 (2026-10 분류기 삭제 때 `COMPOUND`를 같이 지워 연락처 저장이 멈췄음).
 - 화면·저장: `python3 -m http.server` 후 Playwright로 열어 확인 (설정 저장 → 저장소 삭제 → 복구 등).
-- iOS 전용 동작(카메라, .vcf → 연락처 화면, 홈 화면 앱)은 자동 테스트 불가 → 사용자에게 확인 요청.
+- iOS·안드로이드 전용 동작(카메라, .vcf → 연락처 앱, 홈 화면 아이콘)은 자동 테스트 불가 → 사용자에게 확인 요청. 갤럭시 문구는 Playwright `devices['Galaxy S9+']`로 확인.
 - AI 호출은 Playwright `page.route`로 가짜 응답을 만들어 확인(실제 키 없음).
 
 ## 배포
