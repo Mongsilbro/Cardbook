@@ -9,7 +9,7 @@
 | 경로 | 내용 |
 |---|---|
 | `index.html` | 앱 전체 (HTML·CSS·JS 한 파일, 빌드 단계 없음) |
-| `manifest.webmanifest`, `apple-touch-icon.png`, `icon-512.png` | 홈 화면 아이콘·이름 |
+| `manifest.webmanifest`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | 앱 설치 정보(`display: standalone`)·아이콘(maskable은 안드로이드 둥근 아이콘용 여백판) |
 | `tests/phone.test.mjs` | 전화번호 형식 정리 회귀 테스트 (`node tests/phone.test.mjs`) |
 | `tests/vcard.test.mjs` | 연락처 파일(vCard) 회귀 테스트 — 이름 나누기(두 글자 성 `COMPOUND`)·이스케이프 (`node tests/vcard.test.mjs`) |
 | `tests/search.test.mjs` | 한글 검색(초성 `ㅎㄱㄷ`·섞어 쓰기·띄어쓰기 무시, `hangulMatch`) 회귀 테스트 (`node tests/search.test.mjs`) |
@@ -17,6 +17,8 @@
 
 `index.html` 스크립트 구획 (주석 `// ===== ... =====`로 구분):
 - **기기별 문구** (`IS_ANDROID`, `PF`): `navigator.userAgent`에 Android가 있으면 '휴대폰·브라우저·내 파일 앱/구글 드라이브·메뉴(⋮)→홈 화면에 추가', 연락처 저장 안내는 '알림에서 열기 → 저장할 계정 선택'. 아이폰은 예전 문구(아이폰·Safari·파일 앱·새로운 연락처 생성). UI에 '아이폰'·'Safari'를 새로 쓰려면 `PF`에 넣을 것.
+- **앱으로 설치** (`installEvt`, `renderInstallNag`, `installApp`, 2026-12-18): 안드로이드 크롬·삼성 인터넷이 `beforeinstallprompt`를 보내면 목록 위 '앱으로 설치' 배너(나중에 → 14일, `cardbook.install.v1`)와 AI 설정 화면 버튼. 설치하면 앱 서랍 아이콘·주소창 없는 창(WebAPK). 저장소는 브라우저와 같아 명함 그대로. 서비스 워커 없음(크롬 설치 조건에 필요 없음, 옛 캐시로 업데이트가 안 보이는 문제 방지). 앱으로 열면(`IS_APP`) 배너와 '#k= 주소로 홈 화면 아이콘 다시 만들기' 안내를 숨김(시작 주소에 해시가 안 붙음).
+  아이폰도 manifest의 standalone을 따르므로 새로 만든 홈 화면 아이콘은 Safari와 저장소가 따로임(사용자는 갤럭시로 옮겨서 수용).
 - **storage**: 명함은 `localStorage("cardbook.cards.v1")` + IndexedDB(`cardbook`/`kv`) 이중 저장. 저장 시각 `cardbook.savedAt.v1`을 양쪽에 남김.
   localStorage(약 5MB, 사진 있는 명함 60~70장)가 차면 거기엔 사진 빼고 저장 — 사진은 IndexedDB에만. 앱을 열 때 IndexedDB가
   같거나 최신이면 그것(사진 포함)을 쓰고, 아니면 빠진 사진만 IndexedDB에서 채움. (예전엔 이때 사진이 영구 삭제되던 버그가 있었음)
@@ -179,7 +181,7 @@ U=/tmp/upgrade-skills; rm -rf $U && GIT_LFS_SKIP_SMUDGE=1 git clone -q --depth 1
 
 ## 추가 기능 후보 (사용자 요청 시)
 
-- [제안·사용자 결정 필요] 홈 화면 앱을 standalone(`display: standalone` + `apple-mobile-web-app-capable`)으로: Safari의 '오래 안 쓴 사이트 저장소 삭제' 정책에서 벗어날 가능성.
+- [2026-12-18 적용됨 — 아래는 기록] 홈 화면 앱을 standalone(`display: standalone` + `apple-mobile-web-app-capable`)으로: Safari의 '오래 안 쓴 사이트 저장소 삭제' 정책에서 벗어날 가능성.
   단, 홈 화면 앱은 Safari와 저장소가 따로라 백업→새 아이콘에서 복원이 필요하고, .vcf 연락처 저장 동작이 달라질 수 있어 아이폰에서 확인 필요.
 
 - 명함 앞/뒷면 2장 보관, 태그·만난 날짜
